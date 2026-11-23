@@ -12,7 +12,6 @@ run:
     - with_ccm
     - with_ocm
     - badlinkname
-    - tfogo_checklinkname0
 linters:
   default: none
   enable:
