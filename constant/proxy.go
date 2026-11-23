@@ -28,6 +28,7 @@ const (
 	TypeVLESS              = "vless"
 	TypeTUIC               = "tuic"
 	TypeHysteria2          = "hysteria2"
+	TypeQUICX              = "quicx"
 	TypeIKEv2Client        = "ikev2-client"
 	TypeIKEv2Server        = "ikev2-server"
 	TypeOpenConnect        = "openconnect"
@@ -112,6 +113,8 @@ func ProxyDisplayName(proxyType string) string {
 		return "TUIC"
 	case TypeHysteria2:
 		return "Hysteria2"
+	case TypeQUICX:
+		return "QUICX"
 	case TypeAnyTLS:
 		return "AnyTLS"
 	case TypeIKEv2Client:
