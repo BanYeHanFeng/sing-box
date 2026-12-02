@@ -31,7 +31,9 @@ type QUICXOutboundOptions struct {
 }
 
 type QUICXTraceOptions struct {
-	Enabled  *bool  `json:"enabled,omitempty"`
-	Path     string `json:"path,omitempty"`
-	Capacity int    `json:"capacity,omitempty"`
+	Enabled *bool  `json:"enabled,omitempty"`
+	Path    string `json:"path,omitempty"`
+	// Capacity 是 Path 目录里全部 qlog 的合计上限，单位 MB，零值使用默认值 384；
+	// 写满后按最旧优先淘汰已经写完的文件，目录里已有的文件也计入占用。
+	Capacity int `json:"capacity,omitempty"`
 }
