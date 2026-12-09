@@ -482,6 +482,15 @@ func (s *dnsRuleWalkState) anonymousResponse() *mDNS.Msg {
 	return s.anonymousFuture.view()
 }
 
+// evaluatedError 取出 evaluate 的失败原因：respond 拿不到响应时，该报的是上游为什么失败，
+// 而不是一条看起来像配置写错的提示。
+func evaluatedError(future *dnsEvaluatedFuture) error {
+	if future != nil && future.resolved() && future.err != nil {
+		return future.err
+	}
+	return E.New(dnsRespondMissingResponseMessage)
+}
+
 type dnsEvaluatedFuture struct {
 	tag       string
 	terminal  bool
@@ -737,7 +746,7 @@ func (r *Router) walkDNSRules(ctx context.Context, rules []adapter.DNSRule, mess
 				namedResponse := state.namedResponses[responseTag]
 				if namedResponse == nil {
 					return exchangeWithRulesResult{
-						err: E.New(dnsRespondMissingResponseMessage),
+						err: evaluatedError(state.namedFutures[responseTag]),
 					}, nil
 				}
 				return exchangeWithRulesResult{
@@ -753,7 +762,7 @@ func (r *Router) walkDNSRules(ctx context.Context, rules []adapter.DNSRule, mess
 			response := state.anonymousResponse()
 			if response == nil {
 				return exchangeWithRulesResult{
-					err: E.New(dnsRespondMissingResponseMessage),
+					err: evaluatedError(state.anonymousFuture),
 				}, nil
 			}
 			return exchangeWithRulesResult{
@@ -898,20 +907,26 @@ func (r *Router) sweepArmedDNSRules(ctx context.Context, message *mDNS.Msg, stat
 			var (
 				response  *mDNS.Msg
 				transport adapter.DNSTransport
+				future    *dnsEvaluatedFuture
 			)
 			if responseTag := armed.rule.MatchResponseTag(); responseTag != "" {
+				future = state.namedFutures[responseTag]
 				response = state.namedResponses[responseTag]
 				transport = state.namedTransports[responseTag]
 			} else if armed.anonymousFuture != nil {
-				response = armed.anonymousFuture.view()
-				transport = armed.anonymousFuture.transport
-			} else if state.anonymousFuture != nil {
+				future = armed.anonymousFuture
+				response = future.view()
+				transport = future.transport
+			} else {
+				future = state.anonymousFuture
 				response = state.anonymousResponse()
-				transport = state.anonymousFuture.transport
+				if future != nil {
+					transport = future.transport
+				}
 			}
 			if response == nil {
 				return exchangeWithRulesResult{
-					err: E.New(dnsRespondMissingResponseMessage),
+					err: evaluatedError(future),
 				}, nil, true
 			}
 			return exchangeWithRulesResult{
