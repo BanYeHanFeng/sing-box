@@ -36,9 +36,14 @@ func NewInbound(ctx context.Context, router adapter.Router, logger log.ContextLo
 	if len(options.Users) == 0 {
 		return nil, E.New("missing users")
 	}
-	traceOptions, err := buildTrace(options.Trace)
-	if err != nil {
-		return nil, err
+	userList := make([]quicx.UserEntry[int], 0, len(options.Users))
+	userNameList := make([]string, 0, len(options.Users))
+	for index, user := range options.Users {
+		if user.Password == "" {
+			return nil, E.New("missing password for user ", index)
+		}
+		userList = append(userList, quicx.UserEntry[int]{User: index, Password: user.Password})
+		userNameList = append(userNameList, user.Name)
 	}
 	inbound := &Inbound{
 		Adapter: inbound.NewAdapter(C.TypeQUICX, tag),
@@ -57,30 +62,21 @@ func NewInbound(ctx context.Context, router adapter.Router, logger log.ContextLo
 		udpTimeout = C.UDPTimeout
 	}
 	service, err := quicx.NewService[int](quicx.ServiceOptions{
-		Context:     ctx,
-		Logger:      logger,
-		UDPTimeout:  udpTimeout,
-		IdleTimeout: time.Duration(options.IdleTimeout),
-		Heartbeat:   time.Duration(options.Heartbeat),
-		Handler:     inbound,
-		MTU:         options.MTU,
-		Trace:       traceOptions,
+		Context:    ctx,
+		UDPTimeout: udpTimeout,
+		Handler:    inbound,
+		TransportOptions: quicx.TransportOptions{
+			Logger:      logger,
+			IdleTimeout: time.Duration(options.IdleTimeout),
+			Heartbeat:   time.Duration(options.Heartbeat),
+			MTU:         options.MTU,
+			Trace:       buildTrace(options.Trace),
+		},
 	})
 	if err != nil {
 		return nil, err
 	}
-	var userList []int
-	var userNameList []string
-	var userPasswordList []string
-	for index, user := range options.Users {
-		if user.Password == "" {
-			return nil, E.New("missing password for user ", index)
-		}
-		userList = append(userList, index)
-		userNameList = append(userNameList, user.Name)
-		userPasswordList = append(userPasswordList, user.Password)
-	}
-	service.UpdateUsers(userList, userPasswordList)
+	service.UpdateUsers(userList)
 	inbound.server = service
 	inbound.userNameList = userNameList
 	return inbound, nil

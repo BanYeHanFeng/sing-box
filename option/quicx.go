@@ -31,7 +31,6 @@ type QUICXOutboundOptions struct {
 }
 
 type QUICXTraceOptions struct {
-	Enabled  *bool  `json:"enabled,omitempty"`
 	Path     string `json:"path,omitempty"`
 	Capacity int    `json:"capacity,omitempty"`
 }
