@@ -42,6 +42,10 @@ func RegisterEBPFSelfBypassPacketConn(_ adapter.NetworkManager, _ net.PacketConn
 	return nil
 }
 
+func RegisterEBPFSelfBypassPacketConnLifecycle(_ adapter.NetworkManager, conn net.PacketConn) (net.PacketConn, error) {
+	return conn, nil
+}
+
 func EBPFSelfBypassCleanup(adapter.NetworkManager, syscall.RawConn) func() {
 	return nil
 }
