@@ -6,7 +6,28 @@ PARENT="$(dirname "${WORKSPACE}")"
 SING_QUIC_DIR="${PARENT}/sing-quic"
 
 SING_QUIC_REPO="${FORK_SING_QUIC_REPO:-https://github.com/BanYeHanFeng/sing-quic.git}"
+
+# 解析 fork 依赖 ref（分支、标签或提交哈希）对应的提交短哈希
+resolve_fork_sha() {
+	local repo="$1" ref="$2" sha
+	sha="$(git ls-remote "${repo}" "refs/heads/${ref}" | awk 'NR==1{print $1}')"
+	[[ -n "${sha}" ]] || sha="$(git ls-remote "${repo}" "refs/tags/${ref}^{}" | awk 'NR==1{print $1}')"
+	[[ -n "${sha}" ]] || sha="$(git ls-remote "${repo}" "refs/tags/${ref}" | awk 'NR==1{print $1}')"
+	[[ -n "${sha}" ]] || sha="${ref}"
+	printf '%s\n' "${sha:0:7}"
+}
+
+MODE="setup"
+if [[ "${1:-}" == "--print-sha" ]]; then
+	MODE="print-sha"
+	shift
+fi
 SING_QUIC_REF="${1:-${FORK_SING_QUIC_REF:-udpx-dev}}"
+
+if [[ "${MODE}" == "print-sha" ]]; then
+	resolve_fork_sha "${SING_QUIC_REPO}" "${SING_QUIC_REF}"
+	exit 0
+fi
 
 echo "::group::检出 fork 依赖仓库"
 echo "sing-quic -> ${SING_QUIC_REPO} @ ${SING_QUIC_REF}"
