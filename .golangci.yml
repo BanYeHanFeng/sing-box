@@ -10,7 +10,6 @@ run:
     - with_clash_api
     - with_tailscale
     - badlinkname
-    - tfogo_checklinkname0
 linters:
   default: none
   enable:
