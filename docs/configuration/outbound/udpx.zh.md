@@ -108,9 +108,3 @@ fake_tcp 即 udp 伪装 tcp (缓解部分 udp qos)
 可选值: `udp`, `fake_tcp`
 
 默认使用 `udp`
-
-#### fake_tcp_source_port_range
-
-任一方向使用 `fake_tcp` 时 fake TCP 使用的本地端口范围，同时是客户端 RST 防护规则覆盖的端口范围
-
-默认使用内核临时端口范围之外的推荐范围

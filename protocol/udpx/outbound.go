@@ -68,10 +68,7 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 		if options.Detour != "" {
 			return nil, E.New("`detour` is not supported with fake_tcp")
 		}
-		fakePortMin, fakePortMax, err = parseFakeTCPSourcePortRange(options.FakeTCPSourcePortRange)
-		if err != nil {
-			return nil, err
-		}
+		fakePortMin, fakePortMax = faketcp.DefaultSourcePortRange()
 		networkManager := service.FromContext[adapter.NetworkManager](ctx)
 		fakeOptions = &udpx.FakeTCPOptions{
 			SourcePortMin: fakePortMin,

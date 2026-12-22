@@ -195,34 +195,21 @@ func TestOutboundFakeTCPOptions(t *testing.T) {
 		"server": "127.0.0.1",
 		"server_port": 1080,
 		"password": "password",
-		"transport": {"uplink": "udp", "downlink": "fake_tcp"},
-		"fake_tcp_source_port_range": "21000:21099"
+		"transport": {"uplink": "udp", "downlink": "fake_tcp"}
 	}`), &options))
 	created, err := NewOutbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-out", options)
 	require.NoError(t, err)
 	outbound := created.(*Outbound)
+	require.True(t, outbound.fakeTCP)
+	defaultMin, defaultMax := faketcp.DefaultSourcePortRange()
+	require.Equal(t, defaultMin, outbound.fakePortMin)
+	require.Equal(t, defaultMax, outbound.fakePortMax)
 	require.NoError(t, outbound.Close())
-
-	invalidRange := options
-	invalidRange.FakeTCPSourcePortRange = "30000:20000"
-	_, err = NewOutbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-out", invalidRange)
-	require.ErrorContains(t, err, "source_port_range")
-	invalidRange.FakeTCPSourcePortRange = "notaport"
-	_, err = NewOutbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-out", invalidRange)
-	require.ErrorContains(t, err, "source_port_range")
 
 	detour := options
 	detour.Detour = "proxy"
 	_, err = NewOutbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-out", detour)
 	require.ErrorContains(t, err, "detour")
-
-	defaultRange := options
-	defaultRange.FakeTCPSourcePortRange = ""
-	created, err = NewOutbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-out", defaultRange)
-	require.NoError(t, err)
-	outbound = created.(*Outbound)
-	require.Equal(t, true, outbound.fakeTCP)
-	require.NoError(t, outbound.Close())
 
 	udpOnly := options
 	udpOnly.Transport = option.UDPXTransportOptions{}
@@ -241,26 +228,7 @@ func TestOutboundFakeTCPOptions(t *testing.T) {
 	require.ErrorContains(t, err, "transport.downlink")
 }
 
-func TestFakeTCPPortRangeParsing(t *testing.T) {
-	portMin, portMax, err := parseFakeTCPSourcePortRange("")
-	require.NoError(t, err)
-	require.NotZero(t, portMin)
-	require.GreaterOrEqual(t, portMax, portMin)
-	portMin, portMax, err = parseFakeTCPSourcePortRange("22000")
-	require.NoError(t, err)
-	require.Equal(t, uint16(22000), portMin)
-	require.Equal(t, uint16(22000), portMax)
-	portMin, portMax, err = parseFakeTCPSourcePortRange("22000:22999")
-	require.NoError(t, err)
-	require.Equal(t, uint16(22000), portMin)
-	require.Equal(t, uint16(22999), portMax)
-	_, _, err = parseFakeTCPSourcePortRange("22999:22000")
-	require.Error(t, err)
-	_, _, err = parseFakeTCPSourcePortRange("0")
-	require.Error(t, err)
-	_, _, err = parseFakeTCPSourcePortRange("1234:x")
-	require.Error(t, err)
-
+func TestNormalizeFakeTCPListenAddr(t *testing.T) {
 	addr, err := normalizeFakeTCPListenAddr(netip.MustParseAddr("::"))
 	require.NoError(t, err)
 	require.Equal(t, netip.MustParseAddr("::"), addr)
