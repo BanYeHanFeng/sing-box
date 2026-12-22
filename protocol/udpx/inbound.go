@@ -228,7 +228,6 @@ func (h *Inbound) startFakeTCP(scope *adapter.Scope) error {
 		return E.Cause(err, "register fake TCP socket")
 	}
 	h.fakeConn = wrappedConn
-	scope.Add(func() error { return h.fakeConn.Close() })
 	err = h.server.Start(wrappedConn)
 	if err != nil {
 		_ = h.fakeConn.Close()
@@ -236,6 +235,7 @@ func (h *Inbound) startFakeTCP(scope *adapter.Scope) error {
 		return err
 	}
 	scope.Add(h.server.Close)
+	scope.Add(func() error { return h.fakeConn.Close() })
 	return nil
 }
 

@@ -69,11 +69,11 @@ UDP 通道空闲超时。
 
 #### trace
 
-传输层 qlog 追踪配置。
+传输层追踪日志配置。
 
 #### trace.path
 
-qlog 输出目录。
+追踪日志输出目录。
 
 #### trace.capacity
 
