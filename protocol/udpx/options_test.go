@@ -25,12 +25,14 @@ func TestInboundOptions(t *testing.T) {
 		"udp_timeout": "1m",
 		"idle_timeout": "30s",
 		"heartbeat": "10s",
+		"mtu": 1400,
 		"trace": {"path": "/tmp/udpx-qlog", "capacity": 64}
 	}`), &options))
 	created, err := NewInbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-in", options)
 	require.NoError(t, err)
 	inbound := created.(*Inbound)
 	require.Equal(t, []string{"alice"}, inbound.userNameList)
+	require.Equal(t, 1400, options.MTU)
 	require.Equal(t, udpx.TraceOptions{Path: "/tmp/udpx-qlog", Capacity: 64}, buildTrace(options.Trace))
 
 	_, err = NewInbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-in", option.UDPXInboundOptions{})
@@ -41,14 +43,15 @@ func TestInboundOptions(t *testing.T) {
 }
 
 func TestValidateTransportOptions(t *testing.T) {
-	require.NoError(t, validateTransportOptions(0, 0))
-	require.NoError(t, validateTransportOptions(30*time.Second, 10*time.Second))
-	require.NoError(t, validateTransportOptions(0, 29*time.Second))
-	require.ErrorContains(t, validateTransportOptions(-time.Second, 0), "idle_timeout")
-	require.ErrorContains(t, validateTransportOptions(time.Minute, -time.Second), "heartbeat")
-	require.ErrorContains(t, validateTransportOptions(time.Minute, time.Minute), "heartbeat")
-	require.ErrorContains(t, validateTransportOptions(0, 30*time.Second), "heartbeat")
-	require.ErrorContains(t, validateTransportOptions(10*time.Second, time.Minute), "heartbeat")
+	require.NoError(t, validateTransportOptions(0, 0, 0))
+	require.NoError(t, validateTransportOptions(30*time.Second, 10*time.Second, 0))
+	require.NoError(t, validateTransportOptions(0, 29*time.Second, 0))
+	require.ErrorContains(t, validateTransportOptions(-time.Second, 0, 0), "idle_timeout")
+	require.ErrorContains(t, validateTransportOptions(time.Minute, -time.Second, 0), "heartbeat")
+	require.ErrorContains(t, validateTransportOptions(time.Minute, time.Minute, 0), "heartbeat")
+	require.ErrorContains(t, validateTransportOptions(0, 30*time.Second, 0), "heartbeat")
+	require.ErrorContains(t, validateTransportOptions(10*time.Second, time.Minute, 0), "heartbeat")
+	require.ErrorContains(t, validateTransportOptions(0, 0, -1), "mtu")
 }
 
 func TestInboundInvalidOptions(t *testing.T) {
@@ -69,6 +72,9 @@ func TestInboundInvalidOptions(t *testing.T) {
 			options.IdleTimeout = badoption.Duration(10 * time.Second)
 			options.Heartbeat = badoption.Duration(20 * time.Second)
 		}, contains: "heartbeat"},
+		{name: "negative mtu", modify: func(options *option.UDPXInboundOptions) {
+			options.MTU = -1
+		}, contains: "mtu"},
 		{name: "negative trace capacity", modify: func(options *option.UDPXInboundOptions) {
 			options.Trace = option.UDPXTraceOptions{Path: "qlog", Capacity: -1}
 		}, contains: "trace.capacity"},
@@ -112,6 +118,10 @@ func TestOutboundOptions(t *testing.T) {
 	invalidTrace.Trace = option.UDPXTraceOptions{Capacity: -1}
 	_, err = NewOutbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-out", invalidTrace)
 	require.ErrorContains(t, err, "trace.capacity")
+	invalidMTU := options
+	invalidMTU.MTU = -1
+	_, err = NewOutbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-out", invalidMTU)
+	require.ErrorContains(t, err, "mtu")
 }
 
 func TestTraceOptions(t *testing.T) {

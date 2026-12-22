@@ -9,7 +9,10 @@ import (
 
 const defaultIdleTimeout = 30 * time.Second
 
-func validateTransportOptions(idleTimeout time.Duration, heartbeat time.Duration) error {
+func validateTransportOptions(idleTimeout time.Duration, heartbeat time.Duration, mtu int) error {
+	if mtu < 0 {
+		return E.New("invalid mtu ", mtu)
+	}
 	if idleTimeout < 0 {
 		return E.New("invalid idle_timeout ", idleTimeout)
 	}

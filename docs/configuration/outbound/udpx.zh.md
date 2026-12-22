@@ -13,6 +13,7 @@
   "network": "",
   "idle_timeout": "",
   "heartbeat": "",
+  "mtu": 0,
   "trace": {
     "path": "",
     "capacity": 0
@@ -60,6 +61,12 @@ udpx 用户密码。
 发送心跳包以保持连接存活的时间间隔。
 
 默认使用 `idle_timeout` 一半的时间间隔。
+
+#### mtu
+
+最大传输单元。
+
+默认自动探测。
 
 #### trace
 

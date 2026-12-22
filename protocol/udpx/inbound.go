@@ -50,7 +50,7 @@ func NewInbound(ctx context.Context, router adapter.Router, logger log.ContextLo
 	if len(options.Users) == 0 {
 		return nil, E.New("missing users")
 	}
-	err := validateTransportOptions(time.Duration(options.IdleTimeout), time.Duration(options.Heartbeat))
+	err := validateTransportOptions(time.Duration(options.IdleTimeout), time.Duration(options.Heartbeat), options.MTU)
 	if err != nil {
 		return nil, err
 	}
@@ -112,6 +112,7 @@ func NewInbound(ctx context.Context, router adapter.Router, logger log.ContextLo
 			Logger:      logger,
 			IdleTimeout: time.Duration(options.IdleTimeout),
 			Heartbeat:   time.Duration(options.Heartbeat),
+			MTU:         options.MTU,
 			Trace:       buildTrace(options.Trace),
 		},
 	})
@@ -213,6 +214,7 @@ func (h *Inbound) startFakeTCP(scope *adapter.Scope) error {
 		Port:          h.fakeListenPort,
 		BindInterface: h.listener.ListenOptions().BindInterface,
 		RoutingMark:   uint32(h.listener.ListenOptions().RoutingMark),
+		Admit:         h.server.AdmitSyn,
 		Logger:        h.logger,
 	})
 	if err != nil {

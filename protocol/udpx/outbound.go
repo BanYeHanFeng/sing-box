@@ -43,7 +43,7 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 	if options.Password == "" {
 		return nil, E.New("missing password")
 	}
-	err := validateTransportOptions(time.Duration(options.IdleTimeout), time.Duration(options.Heartbeat))
+	err := validateTransportOptions(time.Duration(options.IdleTimeout), time.Duration(options.Heartbeat), options.MTU)
 	if err != nil {
 		return nil, err
 	}
@@ -91,6 +91,7 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 			Logger:      logger,
 			IdleTimeout: time.Duration(options.IdleTimeout),
 			Heartbeat:   time.Duration(options.Heartbeat),
+			MTU:         options.MTU,
 			Trace:       buildTrace(options.Trace),
 			FakeTCP:     fakeOptions,
 		},
