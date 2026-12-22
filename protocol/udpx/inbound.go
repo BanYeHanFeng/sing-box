@@ -38,7 +38,8 @@ type Inbound struct {
 	server         *udpx.Service[int]
 	userNameList   []string
 	networkManager adapter.NetworkManager
-	fakeTCP        bool
+	uplink         udpx.TransportKind
+	downlink       udpx.TransportKind
 	fakeListenAddr netip.Addr
 	fakeListenPort uint16
 	fakeOriginDest M.Socksaddr
@@ -55,6 +56,10 @@ func NewInbound(ctx context.Context, router adapter.Router, logger log.ContextLo
 		return nil, err
 	}
 	err = validateTraceOptions(options.Trace)
+	if err != nil {
+		return nil, err
+	}
+	uplink, downlink, err := parseTransportOptions(options.Transport)
 	if err != nil {
 		return nil, err
 	}
@@ -77,9 +82,10 @@ func NewInbound(ctx context.Context, router adapter.Router, logger log.ContextLo
 			Listen:  options.ListenOptions,
 		}),
 		networkManager: service.FromContext[adapter.NetworkManager](ctx),
-		fakeTCP:        options.FakeTCP,
+		uplink:         uplink,
+		downlink:       downlink,
 	}
-	if options.FakeTCP {
+	if usesFakeTCP(uplink, downlink) {
 		if !faketcp.Supported {
 			return nil, E.New("fake_tcp is only supported on Linux and Android")
 		}
@@ -170,7 +176,7 @@ func (h *Inbound) NewPacketConnectionEx(ctx context.Context, conn N.PacketConn, 
 }
 
 func (h *Inbound) originDestination() M.Socksaddr {
-	if h.fakeTCP {
+	if usesFakeTCP(h.uplink, h.downlink) {
 		return h.fakeOriginDest
 	}
 	return h.listener.UDPAddr()
@@ -180,15 +186,35 @@ func (h *Inbound) Start(stage adapter.StartStage, scope *adapter.Scope) error {
 	if stage != adapter.StartStateStart {
 		return nil
 	}
-	if h.fakeTCP {
-		return h.startFakeTCP(scope)
+	var udpConn net.PacketConn
+	var fakeConn net.PacketConn
+	var err error
+	if h.uplink == udpx.TransportUDP || h.downlink == udpx.TransportUDP {
+		udpConn, err = h.listener.ListenUDP()
+		if err != nil {
+			return err
+		}
+		scope.Add(h.listener.Close)
 	}
-	packetConn, err := h.listener.ListenUDP()
-	if err != nil {
-		return err
+	if usesFakeTCP(h.uplink, h.downlink) {
+		fakeConn, err = h.listenFakeTCP(scope)
+		if err != nil {
+			if udpConn != nil {
+				_ = h.listener.Close()
+			}
+			return err
+		}
+		h.fakeConn = fakeConn
 	}
-	scope.Add(h.listener.Close)
-	err = h.server.Start(packetConn)
+	recvConn := udpConn
+	if h.uplink == udpx.TransportFakeTCP {
+		recvConn = fakeConn
+	}
+	sendConn := udpConn
+	if h.downlink == udpx.TransportFakeTCP {
+		sendConn = fakeConn
+	}
+	err = h.server.Start(recvConn, sendConn)
 	if err != nil {
 		return err
 	}
@@ -196,21 +222,20 @@ func (h *Inbound) Start(stage adapter.StartStage, scope *adapter.Scope) error {
 	return nil
 }
 
-func (h *Inbound) startFakeTCP(scope *adapter.Scope) error {
+func (h *Inbound) listenFakeTCP(scope *adapter.Scope) (net.PacketConn, error) {
 	guard, err := rstguard.Install(rstguard.Rule{
 		Tag:     "in-" + h.Tag(),
 		PortMin: h.fakeListenPort,
 		PortMax: h.fakeListenPort,
 	})
 	if err != nil {
-		return E.Cause(err, "install fake TCP RST guard")
+		return nil, E.Cause(err, "install fake TCP RST guard")
 	}
 	h.rstGuard = guard
 	scope.Add(guard.Close)
 	h.logger.Info("fake TCP RST guard installed: ", guard.Describe())
-	listenAddress := h.fakeListenAddr
 	fakeConn, err := faketcp.Listen(faketcp.ListenOptions{
-		ListenAddr:    listenAddress,
+		ListenAddr:    h.fakeListenAddr,
 		Port:          h.fakeListenPort,
 		BindInterface: h.listener.ListenOptions().BindInterface,
 		RoutingMark:   uint32(h.listener.ListenOptions().RoutingMark),
@@ -218,25 +243,17 @@ func (h *Inbound) startFakeTCP(scope *adapter.Scope) error {
 		Logger:        h.logger,
 	})
 	if err != nil {
-		_ = common.Close(common.PtrOrNil(h.rstGuard))
-		return E.Cause(err, "listen fake TCP")
+		_ = h.rstGuard.Close()
+		return nil, E.Cause(err, "listen fake TCP")
 	}
 	wrappedConn, err := dialer.RegisterEBPFSelfBypassPacketConnLifecycle(h.networkManager, fakeConn)
 	if err != nil {
 		_ = fakeConn.Close()
-		_ = common.Close(common.PtrOrNil(h.rstGuard))
-		return E.Cause(err, "register fake TCP socket")
+		_ = h.rstGuard.Close()
+		return nil, E.Cause(err, "register fake TCP socket")
 	}
-	h.fakeConn = wrappedConn
-	err = h.server.Start(wrappedConn)
-	if err != nil {
-		_ = h.fakeConn.Close()
-		_ = common.Close(common.PtrOrNil(h.rstGuard))
-		return err
-	}
-	scope.Add(h.server.Close)
-	scope.Add(func() error { return h.fakeConn.Close() })
-	return nil
+	scope.Add(func() error { return wrappedConn.Close() })
+	return wrappedConn, nil
 }
 
 func (h *Inbound) InterfaceUpdated(ctx context.Context) {

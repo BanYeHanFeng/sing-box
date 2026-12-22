@@ -51,20 +51,23 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 	if err != nil {
 		return nil, err
 	}
+	uplink, downlink, err := parseTransportOptions(options.Transport)
+	if err != nil {
+		return nil, err
+	}
+	fakeTCP := usesFakeTCP(uplink, downlink)
 	var (
-		fakeTCP     bool
 		fakePortMin uint16
 		fakePortMax uint16
 		fakeOptions *udpx.FakeTCPOptions
 	)
-	if options.FakeTCP {
+	if fakeTCP {
 		if !faketcp.Supported {
 			return nil, E.New("fake_tcp is only supported on Linux and Android")
 		}
 		if options.Detour != "" {
 			return nil, E.New("`detour` is not supported with fake_tcp")
 		}
-		fakeTCP = true
 		fakePortMin, fakePortMax, err = parseFakeTCPSourcePortRange(options.FakeTCPSourcePortRange)
 		if err != nil {
 			return nil, err
@@ -87,13 +90,15 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 		Dialer:        outboundDialer,
 		ServerAddress: options.ServerOptions.Build(),
 		Password:      options.Password,
+		Uplink:        uplink,
+		Downlink:      downlink,
+		FakeTCP:       fakeOptions,
 		TransportOptions: udpx.TransportOptions{
 			Logger:      logger,
 			IdleTimeout: time.Duration(options.IdleTimeout),
 			Heartbeat:   time.Duration(options.Heartbeat),
 			MTU:         options.MTU,
 			Trace:       buildTrace(options.Trace),
-			FakeTCP:     fakeOptions,
 		},
 	})
 	if err != nil {

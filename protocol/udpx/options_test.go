@@ -142,12 +142,13 @@ func TestInboundFakeTCPOptions(t *testing.T) {
 		"listen": "0.0.0.0",
 		"listen_port": 1080,
 		"users": [{"name": "alice", "password": "password"}],
-		"fake_tcp": true
+		"transport": {"uplink": "fake_tcp", "downlink": "fake_tcp"}
 	}`), &options))
 	created, err := NewInbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-in", options)
 	require.NoError(t, err)
 	inbound := created.(*Inbound)
-	require.True(t, inbound.fakeTCP)
+	require.Equal(t, udpx.TransportFakeTCP, inbound.uplink)
+	require.Equal(t, udpx.TransportFakeTCP, inbound.downlink)
 	require.Equal(t, uint16(1080), inbound.fakeListenPort)
 	require.True(t, inbound.fakeListenAddr.Is4() && inbound.fakeListenAddr.IsUnspecified())
 	require.Equal(t, netip.MustParseAddrPort("0.0.0.0:1080"), inbound.originDestination().AddrPort())
@@ -157,7 +158,7 @@ func TestInboundFakeTCPOptions(t *testing.T) {
 		"listen": "::",
 		"listen_port": 1080,
 		"users": [{"name": "alice", "password": "password"}],
-		"fake_tcp": true
+		"transport": {"uplink": "fake_tcp", "downlink": "fake_tcp"}
 	}`), &unspecifiedOptions))
 	created, err = NewInbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-in", unspecifiedOptions)
 	require.NoError(t, err)
@@ -194,7 +195,7 @@ func TestOutboundFakeTCPOptions(t *testing.T) {
 		"server": "127.0.0.1",
 		"server_port": 1080,
 		"password": "password",
-		"fake_tcp": true,
+		"transport": {"uplink": "udp", "downlink": "fake_tcp"},
 		"fake_tcp_source_port_range": "21000:21099"
 	}`), &options))
 	created, err := NewOutbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-out", options)
@@ -220,7 +221,24 @@ func TestOutboundFakeTCPOptions(t *testing.T) {
 	created, err = NewOutbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-out", defaultRange)
 	require.NoError(t, err)
 	outbound = created.(*Outbound)
+	require.Equal(t, true, outbound.fakeTCP)
 	require.NoError(t, outbound.Close())
+
+	udpOnly := options
+	udpOnly.Transport = option.UDPXTransportOptions{}
+	created, err = NewOutbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-out", udpOnly)
+	require.NoError(t, err)
+	outbound = created.(*Outbound)
+	require.False(t, outbound.fakeTCP)
+	require.NoError(t, outbound.Close())
+
+	unknown := options
+	unknown.Transport = option.UDPXTransportOptions{Uplink: "quic"}
+	_, err = NewOutbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-out", unknown)
+	require.ErrorContains(t, err, "transport.uplink")
+	unknown.Transport = option.UDPXTransportOptions{Downlink: "tcp"}
+	_, err = NewOutbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-out", unknown)
+	require.ErrorContains(t, err, "transport.downlink")
 }
 
 func TestFakeTCPPortRangeParsing(t *testing.T) {
