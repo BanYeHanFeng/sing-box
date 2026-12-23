@@ -12,6 +12,7 @@ type UDPXInboundOptions struct {
 	Heartbeat   badoption.Duration `json:"heartbeat,omitempty"`
 	MTU         int                `json:"mtu,omitempty"`
 	Trace       UDPXTraceOptions   `json:"trace,omitempty"`
+	FEC         *bool              `json:"fec,omitempty"`
 }
 
 type UDPXUser struct {
@@ -28,6 +29,7 @@ type UDPXOutboundOptions struct {
 	MTU         int                  `json:"mtu,omitempty"`
 	Trace       UDPXTraceOptions     `json:"trace,omitempty"`
 	PathProbe   UDPXPathProbeOptions `json:"path_probe,omitempty"`
+	FEC         *bool                `json:"fec,omitempty"`
 	Network     NetworkList          `json:"network,omitempty"`
 }
 

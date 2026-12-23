@@ -24,6 +24,7 @@ func TestInboundOptions(t *testing.T) {
 		"idle_timeout": "30s",
 		"heartbeat": "10s",
 		"mtu": 1400,
+		"fec": false,
 		"trace": {"path": "/tmp/udpx-qlog", "capacity": 64}
 	}`), &options))
 	created, err := NewInbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-in", options)
@@ -31,7 +32,9 @@ func TestInboundOptions(t *testing.T) {
 	inbound := created.(*Inbound)
 	require.Equal(t, []string{"alice"}, inbound.userNameList)
 	require.Equal(t, 1400, options.MTU)
+	require.Equal(t, udpx.FECConfig{Enabled: false}, buildFEC(options.FEC))
 	require.Equal(t, udpx.TraceOptions{Path: "/tmp/udpx-qlog", Capacity: 64}, buildTrace(options.Trace))
+	require.Equal(t, udpx.FECConfig{Enabled: false}, buildFEC(options.FEC))
 
 	_, err = NewInbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-in", option.UDPXInboundOptions{})
 	require.ErrorContains(t, err, "missing users")
@@ -96,6 +99,7 @@ func TestOutboundOptions(t *testing.T) {
 		"idle_timeout": "30s",
 		"heartbeat": "10s",
 		"network": "tcp",
+		"fec": false,
 		"trace": {"path": "/tmp/udpx-qlog", "capacity": 64}
 	}`), &options))
 	created, err := NewOutbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-out", options)
@@ -179,6 +183,14 @@ func TestPathProbeOptions(t *testing.T) {
 	require.ErrorContains(t, validatePathProbeOptions(option.UDPXPathProbeOptions{Candidates: &negative}), "path_probe.candidates")
 	require.ErrorContains(t, validatePathProbeOptions(option.UDPXPathProbeOptions{Interval: -1}), "path_probe.interval")
 	require.ErrorContains(t, validatePathProbeOptions(option.UDPXPathProbeOptions{Window: -1}), "path_probe.window")
+}
+
+func TestFECOptions(t *testing.T) {
+	require.Equal(t, udpx.FECConfig{Enabled: true}, buildFEC(nil))
+	enabled := true
+	require.Equal(t, udpx.FECConfig{Enabled: true}, buildFEC(&enabled))
+	disabled := false
+	require.Equal(t, udpx.FECConfig{Enabled: false}, buildFEC(&disabled))
 }
 
 func TestTraceOptions(t *testing.T) {

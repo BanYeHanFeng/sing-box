@@ -64,6 +64,7 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 			MTU:         options.MTU,
 			Trace:       buildTrace(options.Trace),
 			PathProbe:   buildPathProbe(options.PathProbe),
+			FEC:         buildFEC(options.FEC),
 		},
 	})
 	if err != nil {

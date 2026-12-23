@@ -58,6 +58,13 @@ func validatePathProbeOptions(options option.UDPXPathProbeOptions) error {
 	return nil
 }
 
+func buildFEC(options *bool) udpx.FECConfig {
+	if options == nil {
+		return udpx.FECConfig{Enabled: true}
+	}
+	return udpx.FECConfig{Enabled: *options}
+}
+
 func buildPathProbe(options option.UDPXPathProbeOptions) udpx.PathProbeOptions {
 	if !options.Enabled {
 		return udpx.PathProbeOptions{}
