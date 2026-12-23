@@ -85,15 +85,6 @@ func RegisterEBPFSelfBypassPacketConn(networkManager adapter.NetworkManager, con
 	return err
 }
 
-// RegisterEBPFSelfBypassPacketConnLifecycle registers a freshly created packet
-// socket and returns the connection that releases the registration on Close.
-func RegisterEBPFSelfBypassPacketConnLifecycle(networkManager adapter.NetworkManager, conn net.PacketConn) (net.PacketConn, error) {
-	if err := RegisterEBPFSelfBypassPacketConn(networkManager, conn); err != nil {
-		return nil, err
-	}
-	return bindEBPFSelfBypassPacketConnLifecycle(networkManager, conn), nil
-}
-
 // EBPFSelfBypassCleanup returns an idempotent cleanup callback for a socket
 // registered by AppendEBPFSelfBypass. External socket owners should invoke it
 // immediately before closing the socket when the runtime has no kernel release

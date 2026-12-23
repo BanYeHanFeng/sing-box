@@ -6,18 +6,12 @@ import (
 
 type UDPXInboundOptions struct {
 	ListenOptions
-	Users       []UDPXUser           `json:"users,omitempty"`
-	UDPTimeout  badoption.Duration   `json:"udp_timeout,omitempty"`
-	IdleTimeout badoption.Duration   `json:"idle_timeout,omitempty"`
-	Heartbeat   badoption.Duration   `json:"heartbeat,omitempty"`
-	MTU         int                  `json:"mtu,omitempty"`
-	Trace       UDPXTraceOptions     `json:"trace,omitempty"`
-	Transport   UDPXTransportOptions `json:"transport,omitempty"`
-}
-
-type UDPXTransportOptions struct {
-	Uplink   string `json:"uplink,omitempty"`
-	Downlink string `json:"downlink,omitempty"`
+	Users       []UDPXUser         `json:"users,omitempty"`
+	UDPTimeout  badoption.Duration `json:"udp_timeout,omitempty"`
+	IdleTimeout badoption.Duration `json:"idle_timeout,omitempty"`
+	Heartbeat   badoption.Duration `json:"heartbeat,omitempty"`
+	MTU         int                `json:"mtu,omitempty"`
+	Trace       UDPXTraceOptions   `json:"trace,omitempty"`
 }
 
 type UDPXUser struct {
@@ -28,13 +22,12 @@ type UDPXUser struct {
 type UDPXOutboundOptions struct {
 	DialerOptions
 	ServerOptions
-	Password    string               `json:"password,omitempty"`
-	IdleTimeout badoption.Duration   `json:"idle_timeout,omitempty"`
-	Heartbeat   badoption.Duration   `json:"heartbeat,omitempty"`
-	MTU         int                  `json:"mtu,omitempty"`
-	Trace       UDPXTraceOptions     `json:"trace,omitempty"`
-	Network     NetworkList          `json:"network,omitempty"`
-	Transport   UDPXTransportOptions `json:"transport,omitempty"`
+	Password    string             `json:"password,omitempty"`
+	IdleTimeout badoption.Duration `json:"idle_timeout,omitempty"`
+	Heartbeat   badoption.Duration `json:"heartbeat,omitempty"`
+	MTU         int                `json:"mtu,omitempty"`
+	Trace       UDPXTraceOptions   `json:"trace,omitempty"`
+	Network     NetworkList        `json:"network,omitempty"`
 }
 
 type UDPXTraceOptions struct {

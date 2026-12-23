@@ -20,10 +20,6 @@
   "trace": {
     "path": "",
     "capacity": 0
-  },
-  "transport": {
-    "uplink": "udp",
-    "downlink": "udp"
   }
 }
 ```
@@ -83,27 +79,3 @@ UDP 通道空闲超时
 追踪目录总大小上限，单位：MiB
 
 默认使用 `384`
-
-#### transport
-
-传输方式
-
-fake_tcp 即 udp 伪装 tcp (缓解部分 udp qos)
-
-仅支持 android linux (需 root 权限)
-
-#### transport.uplink
-
-客户端传输方式
-
-可选值: `udp`, `fake_tcp`
-
-默认使用 `udp`
-
-#### transport.downlink
-
-服务端传输方式
-
-可选值: `udp`, `fake_tcp`
-
-默认使用 `udp`

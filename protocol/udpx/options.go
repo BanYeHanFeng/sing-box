@@ -4,7 +4,6 @@ import (
 	"time"
 
 	"github.com/sagernet/sing-box/option"
-	"github.com/sagernet/sing-quic/udpx"
 	E "github.com/sagernet/sing/common/exceptions"
 )
 
@@ -28,22 +27,6 @@ func validateTransportOptions(idleTimeout time.Duration, heartbeat time.Duration
 		return E.New("invalid heartbeat ", heartbeat, ": must be less than idle_timeout ", effectiveIdleTimeout)
 	}
 	return nil
-}
-
-func parseTransportOptions(options option.UDPXTransportOptions) (udpx.TransportKind, udpx.TransportKind, error) {
-	uplink, err := udpx.ParseTransportKind(options.Uplink)
-	if err != nil {
-		return 0, 0, E.Cause(err, "invalid transport.uplink")
-	}
-	downlink, err := udpx.ParseTransportKind(options.Downlink)
-	if err != nil {
-		return 0, 0, E.Cause(err, "invalid transport.downlink")
-	}
-	return uplink, downlink, nil
-}
-
-func usesFakeTCP(uplink udpx.TransportKind, downlink udpx.TransportKind) bool {
-	return uplink == udpx.TransportFakeTCP || downlink == udpx.TransportFakeTCP
 }
 
 func validateTraceOptions(options option.UDPXTraceOptions) error {

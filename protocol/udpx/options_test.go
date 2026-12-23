@@ -2,14 +2,12 @@ package udpx
 
 import (
 	"context"
-	"net/netip"
 	"testing"
 	"time"
 
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing-quic/udpx"
-	"github.com/sagernet/sing-quic/udpx/faketcp"
 	"github.com/sagernet/sing/common/json"
 	"github.com/sagernet/sing/common/json/badoption"
 
@@ -131,113 +129,4 @@ func TestTraceOptions(t *testing.T) {
 	var trace option.UDPXTraceOptions
 	require.NoError(t, json.Unmarshal([]byte(`{"path": "qlog", "capacity": 64}`), &trace))
 	require.Equal(t, udpx.TraceOptions{Path: "qlog", Capacity: 64}, buildTrace(trace))
-}
-
-func TestInboundFakeTCPOptions(t *testing.T) {
-	if !faketcp.Supported {
-		t.Skip("fake_tcp is only supported on Linux")
-	}
-	var options option.UDPXInboundOptions
-	require.NoError(t, json.Unmarshal([]byte(`{
-		"listen": "0.0.0.0",
-		"listen_port": 1080,
-		"users": [{"name": "alice", "password": "password"}],
-		"transport": {"uplink": "fake_tcp", "downlink": "fake_tcp"}
-	}`), &options))
-	created, err := NewInbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-in", options)
-	require.NoError(t, err)
-	inbound := created.(*Inbound)
-	require.Equal(t, udpx.TransportFakeTCP, inbound.uplink)
-	require.Equal(t, udpx.TransportFakeTCP, inbound.downlink)
-	require.Equal(t, uint16(1080), inbound.fakeListenPort)
-	require.True(t, inbound.fakeListenAddr.Is4() && inbound.fakeListenAddr.IsUnspecified())
-	require.Equal(t, netip.MustParseAddrPort("0.0.0.0:1080"), inbound.originDestination().AddrPort())
-
-	var unspecifiedOptions option.UDPXInboundOptions
-	require.NoError(t, json.Unmarshal([]byte(`{
-		"listen": "::",
-		"listen_port": 1080,
-		"users": [{"name": "alice", "password": "password"}],
-		"transport": {"uplink": "fake_tcp", "downlink": "fake_tcp"}
-	}`), &unspecifiedOptions))
-	created, err = NewInbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-in", unspecifiedOptions)
-	require.NoError(t, err)
-	inbound = created.(*Inbound)
-	require.True(t, inbound.fakeListenAddr.Is6() && inbound.fakeListenAddr.IsUnspecified())
-	require.Equal(t, netip.MustParseAddrPort("[::]:1080"), inbound.originDestination().AddrPort())
-
-	ipv6Options := options
-	ipv6Options.Listen = &badoption.Addr{}
-	require.NoError(t, ipv6Options.Listen.UnmarshalJSON([]byte(`"::1"`)))
-	created, err = NewInbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-in", ipv6Options)
-	require.NoError(t, err)
-	inbound = created.(*Inbound)
-	require.Equal(t, netip.MustParseAddr("::1"), inbound.fakeListenAddr)
-	require.Equal(t, netip.MustParseAddrPort("[::1]:1080"), inbound.originDestination().AddrPort())
-
-	missingPort := options
-	missingPort.ListenPort = 0
-	_, err = NewInbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-in", missingPort)
-	require.ErrorContains(t, err, "listen_port")
-
-	netnsOptions := options
-	netnsOptions.NetNs = "netns1"
-	_, err = NewInbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-in", netnsOptions)
-	require.ErrorContains(t, err, "netns")
-}
-
-func TestOutboundFakeTCPOptions(t *testing.T) {
-	if !faketcp.Supported {
-		t.Skip("fake_tcp is only supported on Linux")
-	}
-	var options option.UDPXOutboundOptions
-	require.NoError(t, json.Unmarshal([]byte(`{
-		"server": "127.0.0.1",
-		"server_port": 1080,
-		"password": "password",
-		"transport": {"uplink": "udp", "downlink": "fake_tcp"}
-	}`), &options))
-	created, err := NewOutbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-out", options)
-	require.NoError(t, err)
-	outbound := created.(*Outbound)
-	require.True(t, outbound.fakeTCP)
-	defaultMin, defaultMax := faketcp.DefaultSourcePortRange()
-	require.Equal(t, defaultMin, outbound.fakePortMin)
-	require.Equal(t, defaultMax, outbound.fakePortMax)
-	require.NoError(t, outbound.Close())
-
-	detour := options
-	detour.Detour = "proxy"
-	_, err = NewOutbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-out", detour)
-	require.ErrorContains(t, err, "detour")
-
-	udpOnly := options
-	udpOnly.Transport = option.UDPXTransportOptions{}
-	created, err = NewOutbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-out", udpOnly)
-	require.NoError(t, err)
-	outbound = created.(*Outbound)
-	require.False(t, outbound.fakeTCP)
-	require.NoError(t, outbound.Close())
-
-	unknown := options
-	unknown.Transport = option.UDPXTransportOptions{Uplink: "quic"}
-	_, err = NewOutbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-out", unknown)
-	require.ErrorContains(t, err, "transport.uplink")
-	unknown.Transport = option.UDPXTransportOptions{Downlink: "tcp"}
-	_, err = NewOutbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-out", unknown)
-	require.ErrorContains(t, err, "transport.downlink")
-}
-
-func TestNormalizeFakeTCPListenAddr(t *testing.T) {
-	addr, err := normalizeFakeTCPListenAddr(netip.MustParseAddr("::"))
-	require.NoError(t, err)
-	require.Equal(t, netip.MustParseAddr("::"), addr)
-	addr, err = normalizeFakeTCPListenAddr(netip.MustParseAddr("::ffff:127.0.0.1"))
-	require.NoError(t, err)
-	require.Equal(t, netip.MustParseAddr("127.0.0.1"), addr)
-	addr, err = normalizeFakeTCPListenAddr(netip.MustParseAddr("::1"))
-	require.NoError(t, err)
-	require.Equal(t, netip.MustParseAddr("::1"), addr)
-	_, err = normalizeFakeTCPListenAddr(netip.Addr{})
-	require.Error(t, err)
 }

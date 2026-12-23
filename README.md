@@ -5,6 +5,5 @@
 
 ## 相对于上游的主要改动
 **udpx**
-- faketcp (缓解部分 udp qos)
 - fec 抗丢包（未来）
 - [入站文档](/docs/configuration/inbound/udpx.zh.md) - [出站文档](/docs/configuration/outbound/udpx.zh.md)
