@@ -103,6 +103,22 @@ func TestOutboundOptions(t *testing.T) {
 	require.NoError(t, created.(*Outbound).Close())
 	require.Equal(t, udpx.TraceOptions{Path: "/tmp/udpx-qlog", Capacity: 64}, buildTrace(options.Trace))
 
+	withProbe := options
+	require.NoError(t, json.Unmarshal([]byte(`{
+		"server": "127.0.0.1",
+		"server_port": 1080,
+		"password": "password",
+		"path_probe": {"enabled": true, "candidates": 4, "interval": "500ms", "window": "30s"}
+	}`), &withProbe))
+	created, err = NewOutbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-out", withProbe)
+	require.NoError(t, err)
+	require.NoError(t, created.(*Outbound).Close())
+	require.Equal(t, udpx.PathProbeOptions{
+		Candidates: 4,
+		Interval:   500 * time.Millisecond,
+		Window:     30 * time.Second,
+	}, buildPathProbe(withProbe.PathProbe))
+
 	missingPassword := options
 	missingPassword.Password = ""
 	_, err = NewOutbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-out", missingPassword)
@@ -120,6 +136,49 @@ func TestOutboundOptions(t *testing.T) {
 	invalidMTU.MTU = -1
 	_, err = NewOutbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-out", invalidMTU)
 	require.ErrorContains(t, err, "mtu")
+	negativeCandidates := -1
+	invalidProbe := options
+	invalidProbe.PathProbe = option.UDPXPathProbeOptions{Candidates: &negativeCandidates}
+	_, err = NewOutbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-out", invalidProbe)
+	require.ErrorContains(t, err, "path_probe.candidates")
+	zeroCandidates := 0
+	invalidEnabledProbe := options
+	invalidEnabledProbe.PathProbe = option.UDPXPathProbeOptions{Enabled: true, Candidates: &zeroCandidates}
+	_, err = NewOutbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-out", invalidEnabledProbe)
+	require.ErrorContains(t, err, "path_probe.candidates")
+	invalidProbeInterval := options
+	invalidProbeInterval.PathProbe = option.UDPXPathProbeOptions{Interval: -badoption.Duration(time.Millisecond)}
+	_, err = NewOutbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-out", invalidProbeInterval)
+	require.ErrorContains(t, err, "path_probe.interval")
+}
+
+func TestPathProbeOptions(t *testing.T) {
+	require.Equal(t, udpx.PathProbeOptions{}, buildPathProbe(option.UDPXPathProbeOptions{}))
+	require.Equal(t, udpx.PathProbeOptions{Candidates: 8}, buildPathProbe(option.UDPXPathProbeOptions{Enabled: true}))
+	candidates := 4
+	configured := option.UDPXPathProbeOptions{
+		Enabled:    true,
+		Candidates: &candidates,
+		Interval:   badoption.Duration(500 * time.Millisecond),
+		Window:     badoption.Duration(30 * time.Second),
+	}
+	require.Equal(t, udpx.PathProbeOptions{
+		Candidates: 4,
+		Interval:   500 * time.Millisecond,
+		Window:     30 * time.Second,
+	}, buildPathProbe(configured))
+	require.Equal(t, udpx.PathProbeOptions{}, buildPathProbe(option.UDPXPathProbeOptions{
+		Candidates: &candidates,
+		Interval:   badoption.Duration(500 * time.Millisecond),
+		Window:     badoption.Duration(30 * time.Second),
+	}))
+	require.NoError(t, validatePathProbeOptions(configured))
+	disabled := 0
+	require.ErrorContains(t, validatePathProbeOptions(option.UDPXPathProbeOptions{Enabled: true, Candidates: &disabled}), "path_probe.candidates")
+	negative := -1
+	require.ErrorContains(t, validatePathProbeOptions(option.UDPXPathProbeOptions{Candidates: &negative}), "path_probe.candidates")
+	require.ErrorContains(t, validatePathProbeOptions(option.UDPXPathProbeOptions{Interval: -1}), "path_probe.interval")
+	require.ErrorContains(t, validatePathProbeOptions(option.UDPXPathProbeOptions{Window: -1}), "path_probe.window")
 }
 
 func TestTraceOptions(t *testing.T) {

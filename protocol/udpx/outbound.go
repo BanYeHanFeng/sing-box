@@ -44,6 +44,10 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 	if err != nil {
 		return nil, err
 	}
+	err = validatePathProbeOptions(options.PathProbe)
+	if err != nil {
+		return nil, err
+	}
 	outboundDialer, err := dialer.New(ctx, options.DialerOptions, options.ServerIsDomain())
 	if err != nil {
 		return nil, err
@@ -59,6 +63,7 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 			Heartbeat:   time.Duration(options.Heartbeat),
 			MTU:         options.MTU,
 			Trace:       buildTrace(options.Trace),
+			PathProbe:   buildPathProbe(options.PathProbe),
 		},
 	})
 	if err != nil {

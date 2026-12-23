@@ -4,10 +4,14 @@ import (
 	"time"
 
 	"github.com/sagernet/sing-box/option"
+	"github.com/sagernet/sing-quic/udpx"
 	E "github.com/sagernet/sing/common/exceptions"
 )
 
-const defaultIdleTimeout = 30 * time.Second
+const (
+	defaultIdleTimeout         = 30 * time.Second
+	defaultPathProbeCandidates = 8
+)
 
 func validateTransportOptions(idleTimeout time.Duration, heartbeat time.Duration, mtu int) error {
 	if mtu < 0 {
@@ -34,4 +38,37 @@ func validateTraceOptions(options option.UDPXTraceOptions) error {
 		return E.New("invalid trace.capacity ", options.Capacity)
 	}
 	return nil
+}
+
+func validatePathProbeOptions(options option.UDPXPathProbeOptions) error {
+	if options.Candidates != nil {
+		if *options.Candidates < 0 {
+			return E.New("invalid path_probe.candidates ", *options.Candidates)
+		}
+		if options.Enabled && *options.Candidates == 0 {
+			return E.New("invalid path_probe.candidates 0")
+		}
+	}
+	if options.Interval < 0 {
+		return E.New("invalid path_probe.interval ", time.Duration(options.Interval))
+	}
+	if options.Window < 0 {
+		return E.New("invalid path_probe.window ", time.Duration(options.Window))
+	}
+	return nil
+}
+
+func buildPathProbe(options option.UDPXPathProbeOptions) udpx.PathProbeOptions {
+	if !options.Enabled {
+		return udpx.PathProbeOptions{}
+	}
+	config := udpx.PathProbeOptions{
+		Candidates: defaultPathProbeCandidates,
+	}
+	if options.Candidates != nil {
+		config.Candidates = *options.Candidates
+	}
+	config.Interval = time.Duration(options.Interval)
+	config.Window = time.Duration(options.Window)
+	return config
 }

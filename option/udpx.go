@@ -22,12 +22,20 @@ type UDPXUser struct {
 type UDPXOutboundOptions struct {
 	DialerOptions
 	ServerOptions
-	Password    string             `json:"password,omitempty"`
-	IdleTimeout badoption.Duration `json:"idle_timeout,omitempty"`
-	Heartbeat   badoption.Duration `json:"heartbeat,omitempty"`
-	MTU         int                `json:"mtu,omitempty"`
-	Trace       UDPXTraceOptions   `json:"trace,omitempty"`
-	Network     NetworkList        `json:"network,omitempty"`
+	Password    string               `json:"password,omitempty"`
+	IdleTimeout badoption.Duration   `json:"idle_timeout,omitempty"`
+	Heartbeat   badoption.Duration   `json:"heartbeat,omitempty"`
+	MTU         int                  `json:"mtu,omitempty"`
+	Trace       UDPXTraceOptions     `json:"trace,omitempty"`
+	PathProbe   UDPXPathProbeOptions `json:"path_probe,omitempty"`
+	Network     NetworkList          `json:"network,omitempty"`
+}
+
+type UDPXPathProbeOptions struct {
+	Enabled    bool               `json:"enabled,omitempty"`
+	Candidates *int               `json:"candidates,omitempty"`
+	Interval   badoption.Duration `json:"interval,omitempty"`
+	Window     badoption.Duration `json:"window,omitempty"`
 }
 
 type UDPXTraceOptions struct {
