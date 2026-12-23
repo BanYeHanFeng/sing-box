@@ -17,7 +17,9 @@
   "idle_timeout": "",
   "heartbeat": "",
   "mtu": 0,
+  "fec": true,
   "trace": {
+    "enabled": false,
     "path": "",
     "capacity": 0
   }
@@ -66,13 +68,29 @@ UDP 通道空闲超时
 
 默认自动探测
 
+#### fec
+
+自适应前向纠错 (FEC)
+
+默认启用
+
+根据丢包率自适应生成冗余修复包，缓解丢包
+
 #### trace
 
 传输层追踪日志配置
 
+默认关闭
+
+#### trace.enabled
+
+启用传输层追踪日志
+
 #### trace.path
 
 追踪日志输出目录
+
+默认输出配置文件所在目录
 
 #### trace.capacity
 
