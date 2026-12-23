@@ -41,6 +41,7 @@ type UDPXPathProbeOptions struct {
 }
 
 type UDPXTraceOptions struct {
+	Enabled  bool   `json:"enabled,omitempty"`
 	Path     string `json:"path,omitempty"`
 	Capacity int    `json:"capacity,omitempty"`
 }

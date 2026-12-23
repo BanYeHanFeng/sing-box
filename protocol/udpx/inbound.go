@@ -78,7 +78,7 @@ func NewInbound(ctx context.Context, router adapter.Router, logger log.ContextLo
 			IdleTimeout: time.Duration(options.IdleTimeout),
 			Heartbeat:   time.Duration(options.Heartbeat),
 			MTU:         options.MTU,
-			Trace:       buildTrace(options.Trace),
+			Trace:       buildTrace(ctx, options.Trace),
 			FEC:         buildFEC(options.FEC),
 		},
 	})

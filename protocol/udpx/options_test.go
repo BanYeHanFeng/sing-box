@@ -2,6 +2,7 @@ package udpx
 
 import (
 	"context"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/sagernet/sing-quic/udpx"
 	"github.com/sagernet/sing/common/json"
 	"github.com/sagernet/sing/common/json/badoption"
+	"github.com/sagernet/sing/service/filemanager"
 
 	"github.com/stretchr/testify/require"
 )
@@ -25,7 +27,7 @@ func TestInboundOptions(t *testing.T) {
 		"heartbeat": "10s",
 		"mtu": 1400,
 		"fec": false,
-		"trace": {"path": "/tmp/udpx-qlog", "capacity": 64}
+		"trace": {"enabled": true, "path": "/tmp/udpx-qlog", "capacity": 64}
 	}`), &options))
 	created, err := NewInbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-in", options)
 	require.NoError(t, err)
@@ -33,7 +35,7 @@ func TestInboundOptions(t *testing.T) {
 	require.Equal(t, []string{"alice"}, inbound.userNameList)
 	require.Equal(t, 1400, options.MTU)
 	require.Equal(t, udpx.FECConfig{Enabled: false}, buildFEC(options.FEC))
-	require.Equal(t, udpx.TraceOptions{Path: "/tmp/udpx-qlog", Capacity: 64}, buildTrace(options.Trace))
+	require.Equal(t, udpx.TraceOptions{Path: "/tmp/udpx-qlog", Capacity: 64}, buildTrace(context.Background(), options.Trace))
 	require.Equal(t, udpx.FECConfig{Enabled: false}, buildFEC(options.FEC))
 
 	_, err = NewInbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-in", option.UDPXInboundOptions{})
@@ -77,7 +79,7 @@ func TestInboundInvalidOptions(t *testing.T) {
 			options.MTU = -1
 		}, contains: "mtu"},
 		{name: "negative trace capacity", modify: func(options *option.UDPXInboundOptions) {
-			options.Trace = option.UDPXTraceOptions{Path: "qlog", Capacity: -1}
+			options.Trace = option.UDPXTraceOptions{Enabled: true, Path: "qlog", Capacity: -1}
 		}, contains: "trace.capacity"},
 	}
 	for _, testCase := range invalidCases {
@@ -100,12 +102,12 @@ func TestOutboundOptions(t *testing.T) {
 		"heartbeat": "10s",
 		"network": "tcp",
 		"fec": false,
-		"trace": {"path": "/tmp/udpx-qlog", "capacity": 64}
+		"trace": {"enabled": true, "path": "/tmp/udpx-qlog", "capacity": 64}
 	}`), &options))
 	created, err := NewOutbound(context.Background(), nil, log.NewNOPFactory().NewLogger("udpx"), "udpx-out", options)
 	require.NoError(t, err)
 	require.NoError(t, created.(*Outbound).Close())
-	require.Equal(t, udpx.TraceOptions{Path: "/tmp/udpx-qlog", Capacity: 64}, buildTrace(options.Trace))
+	require.Equal(t, udpx.TraceOptions{Path: "/tmp/udpx-qlog", Capacity: 64}, buildTrace(context.Background(), options.Trace))
 
 	withProbe := options
 	require.NoError(t, json.Unmarshal([]byte(`{
@@ -194,10 +196,15 @@ func TestFECOptions(t *testing.T) {
 }
 
 func TestTraceOptions(t *testing.T) {
-	require.Equal(t, udpx.TraceOptions{}, buildTrace(option.UDPXTraceOptions{}))
-	require.Equal(t, udpx.TraceOptions{}, buildTrace(option.UDPXTraceOptions{Capacity: 64}))
-	require.Equal(t, udpx.TraceOptions{Path: "qlog", Capacity: 64}, buildTrace(option.UDPXTraceOptions{Path: "qlog", Capacity: 64}))
+	require.Equal(t, udpx.TraceOptions{}, buildTrace(context.Background(), option.UDPXTraceOptions{}))
+	require.Equal(t, udpx.TraceOptions{}, buildTrace(context.Background(), option.UDPXTraceOptions{Path: "qlog", Capacity: 64}))
+	require.Equal(t, udpx.TraceOptions{Path: "udpx-trace", Capacity: 64}, buildTrace(context.Background(), option.UDPXTraceOptions{Enabled: true, Capacity: 64}))
+	require.Equal(t, udpx.TraceOptions{Path: "/tmp/udpx-qlog", Capacity: 64}, buildTrace(context.Background(), option.UDPXTraceOptions{Enabled: true, Path: "/tmp/udpx-qlog", Capacity: 64}))
 	var trace option.UDPXTraceOptions
-	require.NoError(t, json.Unmarshal([]byte(`{"path": "qlog", "capacity": 64}`), &trace))
-	require.Equal(t, udpx.TraceOptions{Path: "qlog", Capacity: 64}, buildTrace(trace))
+	require.NoError(t, json.Unmarshal([]byte(`{"enabled": true, "path": "qlog", "capacity": 64}`), &trace))
+	require.Equal(t, udpx.TraceOptions{Path: "qlog", Capacity: 64}, buildTrace(context.Background(), trace))
+	baseDir := t.TempDir()
+	baseCtx := filemanager.WithDefault(context.Background(), baseDir, "", 0, 0)
+	require.Equal(t, udpx.TraceOptions{Path: filepath.Join(baseDir, "udpx-trace")}, buildTrace(baseCtx, option.UDPXTraceOptions{Enabled: true}))
+	require.Equal(t, udpx.TraceOptions{Path: filepath.Join(baseDir, "qlog"), Capacity: 64}, buildTrace(baseCtx, trace))
 }
