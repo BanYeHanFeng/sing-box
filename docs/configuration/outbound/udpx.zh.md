@@ -23,7 +23,7 @@
   "path_probe": {
     "enabled": false,
     "candidates": 8,
-    "interval": "250ms",
+    "interval": "125ms",
     "window": "15s"
   }
 }
@@ -127,7 +127,7 @@ udpx 用户密码
 
 每条路径的探测间隔
 
-默认使用 `250ms`
+默认使用 `125ms`
 
 #### path_probe.window
 
